@@ -20,13 +20,14 @@ jobs:
             const STALE_ASSIGNMENT_DAYS = 14;
             const GRACE_PERIOD_DAYS = 3;
             const STALE_TRIAGE_DAYS = 14;
+            const STALE_TRIAGE_CLOSE_DAYS = 7;
             const STALE_APPROVED_DAYS = 30;
             const STALE_PR_DAYS = 14;
             const STALE_PR_CLOSE_DAYS = 7;
             const NON_COMPLIANT_REMINDER_DAYS = 7;
             const NON_COMPLIANT_CLOSE_DAYS = 14;
             const REVIEW_REMINDER_DAYS = 7;
-            const MAX_REVIEW_REMINDERS = 3;
+            const MAX_REVIEW_REMINDERS = 2;
           
             const MS_PER_DAY = 24 * 60 * 60 * 1000;
             const now = Date.now();
@@ -190,9 +191,26 @@ jobs:
                 const triageEvent = [...timeline].reverse().find(e =>
                   e.event === 'labeled' && e.label?.name === 'needs-triage'
                 );
-                if (triageEvent && daysSince(triageEvent.created_at) >= STALE_TRIAGE_DAYS) {
+                if (!triageEvent) continue;
+
+                const daysSinceTriage = daysSince(triageEvent.created_at);
+                const triageReminder = await hasCommentMarker(issue.number, 'stale-triage-reminder');
+
+                if (triageReminder && daysSinceTriage >= STALE_TRIAGE_DAYS + STALE_TRIAGE_CLOSE_DAYS) {
+                  await postComment(issue.number, 'stale-triage-closed',
+                    `Closing this issue as it has not been triaged after ${Math.floor(daysSinceTriage)} days. If this is still relevant, please reopen it or create a new issue.`
+                  );
+                  await github.rest.issues.update({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issue.number,
+                    state: 'closed',
+                    state_reason: 'not_planned'
+                  });
+                  console.log(`#${issue.number}: closed (untriaged for ${Math.floor(daysSinceTriage)} days)`);
+                } else if (!triageReminder && daysSinceTriage >= STALE_TRIAGE_DAYS) {
                   await postComment(issue.number, 'stale-triage-reminder',
-                    `Reminder: this issue has been awaiting triage for ${Math.floor(daysSince(triageEvent.created_at))} days. ${reviewers} could you please review when you get a chance?`
+                    `Reminder: this issue has been awaiting triage for ${Math.floor(daysSinceTriage)} days. ${reviewers} could you please review when you get a chance? It will be closed in ${STALE_TRIAGE_CLOSE_DAYS} days if no action is taken.`
                   );
                   console.log(`#${issue.number}: stale triage reminder`);
                 }
@@ -318,8 +336,11 @@ jobs:
               }
 
               // 2b. Awaiting maintainer review (gentle reminders, max 3)
+              const prLabels = pr.labels.map(l => l.name);
+              const skipReviewReminder = ['hold', 'needs-dco', 'needs-rebase']
+                .some(l => prLabels.includes(l));
               const daysSinceUpdate = daysSince(pr.updated_at);
-              if (daysSinceUpdate >= REVIEW_REMINDER_DAYS) {
+              if (!skipReviewReminder && daysSinceUpdate >= REVIEW_REMINDER_DAYS) {
                 const reviewReminders = prComments.filter(c =>
                   c.body.includes('<!-- review-reminder -->'));
                 const lastReminder = reviewReminders.length > 0
