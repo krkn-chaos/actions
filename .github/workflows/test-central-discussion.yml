@@ -1,4 +1,4 @@
-name: Test issue to central Discussion
+name: Test central Discussion copy
 
 on:
   issues:
@@ -11,10 +11,10 @@ permissions:
 
 jobs:
   copy-issue:
-    uses: krkn-chaos/actions/.github/workflows/copy-issue-to-central-discussion.yml@main
+    uses: tejugang/test-actions/.github/workflows/copy-issue-to-central-discussion.yml@main
     with:
-      central_owner: ${{ github.repository_owner }}
-      central_repo: ${{ github.event.repository.name }}
+      central_owner: tejugang
+      central_repo: test-actions
       central_category: Ideas
       source_label: discussion/central-test
       copied_label: discussion-copied
