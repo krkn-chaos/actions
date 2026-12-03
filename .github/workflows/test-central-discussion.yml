@@ -1,0 +1,22 @@
+name: Test issue to central Discussion
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  copy-issue:
+    uses: krkn-chaos/actions/.github/workflows/copy-issue-to-central-discussion.yml@main
+    with:
+      central_owner: ${{ github.repository_owner }}
+      central_repo: ${{ github.event.repository.name }}
+      central_category: Ideas
+      source_label: discussion/central-test
+      copied_label: discussion-copied
+    secrets:
+      ISSUE_PR_CLASSIC: ${{ secrets.ISSUE_PR_CLASSIC }}
