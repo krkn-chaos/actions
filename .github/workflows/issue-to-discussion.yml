@@ -3,7 +3,7 @@ name: Copy labeled issues to central Discussion
 on:
   workflow_call:
     secrets:
-      ISSUE_PR_CLASSIC:
+      DISCUSSION_TOKEN:
         description: Token with permission to create Discussions in the central repository
         required: true
 
@@ -29,7 +29,7 @@ jobs:
       - name: Copy labeled issues to the central Discussion
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          CENTRAL_TOKEN: ${{ secrets.ISSUE_PR_CLASSIC }}
+          CENTRAL_TOKEN: ${{ secrets.DISCUSSION_TOKEN }}
           CENTRAL_OWNER: krkn-chaos
           CENTRAL_REPO: community
           CENTRAL_CATEGORY: Ideas
@@ -46,7 +46,7 @@ jobs:
             const copiedLabel = process.env.COPIED_LABEL;
 
             if (!process.env.CENTRAL_TOKEN) {
-              core.setFailed('ISSUE_PR_CLASSIC is required to create Discussions in the central repository.');
+              core.setFailed('DISCUSSION_TOKEN is required to create Discussions in the central repository.');
               return;
             }
 
@@ -227,10 +227,16 @@ jobs:
                 `https://github.com/${context.repo.owner}/${context.repo.repo}/issues/${issue.number}`;
               const sourceName = `${context.repo.owner}/${context.repo.repo}#${issue.number}`;
               const title = `[${context.repo.repo}] ${issue.title}`.slice(0, 256);
+              const issueDescription =
+                issue.body?.trim() || '_No description was provided._';
               const body = [
                 `## Original issue`,
                 ``,
                 `[${sourceName}](${sourceUrl})`,
+                ``,
+                `## Description`,
+                ``,
+                issueDescription,
                 ``,
                 `---`,
                 ``,
